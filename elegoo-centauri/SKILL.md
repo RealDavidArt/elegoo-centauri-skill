@@ -25,6 +25,23 @@ which they have once, and which nozzle is fitted (0.4 unless they say otherwise)
 | A fit between printed parts | The clearance this printer measured, or the gauge that measures it | [Fit gauge](references/fit-gauge.md) |
 | Send it to the printer | The person, from ElegooSlicer | [Hand off](#hand-off) |
 
+## Setup
+
+This skill runs the text-to-cad plugin's `cad` command and leans on its cad and print3d skills. Before
+first use in a chat, run `cad --version`. If `cad` is missing, or those two skills are not loaded,
+text-to-cad is not installed: do not fall back to plain OpenSCAD or build123d, because the checks
+here are `cad` commands. Tell the person, and with their go-ahead install it with the project's own
+installer (https://github.com/earthtojake/text-to-cad):
+
+```bash
+curl -fsSL https://texttocad.dev/install.sh | sh                 # macOS and Linux
+irm https://www.texttocad.dev/install.ps1 | iex                  # Windows PowerShell
+```
+
+It installs `uv` if missing, `cad`, and the plugin in each agent app it finds. Skills load when a
+session starts, so the person starts a new session afterwards. `cad` sends usage stats by default;
+`cad telemetry off` stops that, and is the person's choice. Written against `cad` 0.11.18.
+
 ## The printer
 
 | | |

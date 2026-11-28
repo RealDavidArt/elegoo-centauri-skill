@@ -20,7 +20,14 @@ Your agent opens the file in ElegooSlicer and you send the job. The skill tells 
 
 ## Install
 
-1. Install [text-to-cad](https://github.com/earthtojake/text-to-cad) and ElegooSlicer.
+1. Install ElegooSlicer, then [text-to-cad](https://github.com/earthtojake/text-to-cad) with its own installer. This skill's checks are text-to-cad's `cad` commands, so it does nothing useful without it.
+
+```bash
+curl -fsSL https://texttocad.dev/install.sh | sh
+```
+
+On Windows, in PowerShell: `irm https://www.texttocad.dev/install.ps1 | iex`. text-to-cad sends usage stats by default; `cad telemetry off` stops that.
+
 2. Copy the `elegoo-centauri` folder into your agent's skills folder. For Claude Code:
 
 ```bash
@@ -29,7 +36,7 @@ mkdir -p ~/.claude/skills
 cp -r elegoo-centauri-skill/elegoo-centauri ~/.claude/skills/
 ```
 
-Then ask for something like "design a phone stand for my Centauri Carbon 2" and the skill loads when it applies.
+Start a new agent session so it picks up the skills, then ask for something like "design a phone stand for my Centauri Carbon 2". If `cad` is missing, the skill tells your agent to stop and offer the install.
 
 ## Tested so far
 
