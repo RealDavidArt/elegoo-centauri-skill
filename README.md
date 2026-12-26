@@ -10,9 +10,9 @@ The printability check reads your bed and nozzle from ElegooSlicer's stock machi
 
 The Centauri cannot print in a 10 x 20 mm corner at the front right of the plate. The check ignores that corner, so the skill has the agent compare the part's footprint against it before slicing.
 
-Slicing uses ElegooSlicer's command line with Elegoo's process, machine and filament presets. After each slice the agent reads the G-code for the printer model, bed size, filament density and bed type, because a slice that fell back to slicer defaults looks fine until you check those values.
+Slicing uses ElegooSlicer's command line with Elegoo's process, machine and filament presets. Elegoo's preset files are incomplete by themselves, and the command line fills the gaps with slow generic defaults without a warning. The skill includes a script that merges them first, so you get Elegoo's own speeds and temperatures and a true weight. The same phone stand went from 6h 29m and 0 g to 2h 13m and 86 g. The agent then reads the G-code to confirm the printer model, bed type and filament density.
 
-For CANVAS prints the agent models 1 labelled, coloured part per colour and exports a single 3MF, which lets you map each object to a slot in ElegooSlicer. It also keeps colour changes to as few layers as the design allows, so you spend less time and filament on purging.
+For CANVAS prints the agent models 1 labelled, coloured part per colour and exports a single 3MF, which lets you map each object to a slot in ElegooSlicer. You do that step in the app, because the command line drops the colours and separates touching parts. It also keeps colour changes to as few layers as the design allows, so you spend less time and filament on purging.
 
 Fits between printed parts come from a measurement on your own printer. The skill includes a parametric gauge (6 holes in 0.1 mm steps and a pin) and records the result in `fits.md`, so later designs use your clearance and not a guess.
 
@@ -36,23 +36,26 @@ mkdir -p ~/.claude/skills
 cp -r elegoo-centauri-skill/elegoo-centauri ~/.claude/skills/
 ```
 
+To update an earlier copy, run `git pull` in the clone and repeat the `cp` line. Copies from before December 26, 2026 have the slow-slice problem described above.
+
 Start a new agent session so it picks up the skills, then ask for something like "design a phone stand for my Centauri Carbon 2". If `cad` is missing, the skill tells your agent to stop and offer the install.
 
 ## Tested so far
 
-Tested with cad 0.11.18 and the presets from ElegooSlicer 1.5.3:
+Tested with cad 0.11.18 and ElegooSlicer 1.5.3.5 on Linux, with a macOS slice where noted:
 
 - `cad model dfm --printer` reads 256 x 256 x 256 mm from Elegoo's stock Centauri Carbon 2 machine preset.
 - The fit gauge builds, passes the printing check and exports to 3MF. Both files are in `examples/`.
-- A 2-colour part exports as a single 3MF with a named, coloured object per colour.
-- A phone stand designed with the skill sliced in ElegooSlicer on macOS for the Centauri Carbon 2 with no errors and no supports.
+- A phone stand slices with merged presets for the Centauri Carbon 2 and the Centauri 2 at 2h 13m and 86 g, with no errors and no supports.
+- The original command, without merging, gives 6h 29m and 0 g on both Linux and macOS.
+- A 2-colour part exports as a single 3MF with a named, coloured object per colour. Sliced straight from the command line, it loses the colours and the inlay lands beside its body.
 
 Not yet confirmed:
 
-- That slice reported 0 g of filament and a Cool Plate bed, which suggests the command line did not fill in the presets' inherited settings. The skill tells the agent to re-slice from a project saved in the app when it sees this.
+- A physical print from any of these slices.
 - The Windows paths for ElegooSlicer.
-- Whether ElegooSlicer maps a 3MF's colours to CANVAS slots without help. The skill has you map them.
-- The Centauri 2 preset names (`EC2`, `C2`) against a real Centauri 2. Elegoo's files show the 2 models differ in name only.
+- How the ElegooSlicer app maps a 3MF's colours to CANVAS slots when you open it. The skill has you check each one.
+- A real Centauri 2. Its presets slice, and Elegoo's files show the 2 models differ in name only.
 
 Issues and corrections from Centauri owners are welcome.
 

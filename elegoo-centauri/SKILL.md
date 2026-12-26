@@ -20,7 +20,7 @@ which they have once, and which nozzle is fitted (0.4 unless they say otherwise)
 | Task | Start with | Reference |
 | --- | --- | --- |
 | Will it fit and print? | `cad model dfm` with the printer's own preset | [Check a part](#check-a-part) |
-| Slice it | ElegooSlicer's command line with its stock presets, or the app | [Slice](#slice) |
+| Slice it | ElegooSlicer's command line with its stock presets merged, or the app | [Slice](#slice) |
 | Two to four colours | One labelled, coloured part per colour, exported as one 3MF | [Multi-colour](#multi-colour) |
 | A fit between printed parts | The clearance this printer measured, or the gauge that measures it | [Fit gauge](references/fit-gauge.md) |
 | Send it to the printer | The person, from ElegooSlicer | [Hand off](#hand-off) |
@@ -83,31 +83,46 @@ passes parts this one cannot hold. Two things it does not judge for this printer
 ElegooSlicer is a fork of OrcaSlicer and takes the same command line, so the print3d skill's
 slicing section applies with ElegooSlicer's executable as `<orca>`:
 `/Applications/ElegooSlicer.app/Contents/MacOS/ElegooSlicer` on macOS, `elegoo-slicer.exe` in the
-install folder on Windows (confirm either with `ls` before the first slice). Elegoo ships no Linux build; there, OrcaSlicer with the person's own
-Centauri presets is the route.
+install folder on Windows (confirm either with `ls` before the first slice). On Linux, Elegoo's
+releases carry an AppImage (`ElegooSlicer_Linux_V1.5.3.5.AppImage`); on a machine with no desktop,
+unpack it with `--appimage-extract` and run `squashfs-root/AppRun`, which names any library it lacks
+(`libopengl0`, `libglu1-mesa` and `libwebkit2gtk-4.1-0` on Ubuntu 24.04).
+
+**Merge the presets first.** Each stock preset file holds only its differences from the presets it
+`inherits`, and the command line does not follow that chain: it fills the gaps with its own defaults
+and exits 0. One phone stand came out at 6 h 29 min and 0 g that way, against 2 h 13 min and 86 g
+with the presets merged. `scripts/merge_presets.py`, in this skill's folder, writes merged copies and
+prints the arguments that load them:
 
 ```bash
-<elegoo> part.3mf \
-  --load-settings "$ELEGOO/process/ECC2/0.20mm Standard @Elegoo CC2 0.4 nozzle.json;$ELEGOO/machine/ECC2/Elegoo Centauri Carbon 2 0.4 nozzle.json" \
-  --load-filaments "$ELEGOO/filament/ECC2/Elegoo PLA @ECC2.json" \
+python3 <this skill>/scripts/merge_presets.py "$ELEGOO" /absolute/path/to/presets \
+  --machine "Elegoo Centauri Carbon 2 0.4 nozzle" \
+  --process "0.20mm Standard @Elegoo CC2 0.4 nozzle" \
+  --filament "Elegoo PLA @ECC2" --bed "Textured PEI Plate"
+
+<elegoo> part.3mf --load-settings "<printed>" --load-filaments "<printed>" \
   --arrange 1 --slice 0 --outputdir /absolute/path/to/out
 ```
 
-These stock presets hold only their differences from the presets they `inherit`. Check what the
-slice used, as the print3d skill says, and expect this printer's values:
+Ask which side of the plate faces up, since `--bed` sets the bed temperature: for Elegoo PLA, Cool
+Plate is 35 C and Textured PEI Plate 60 C. The script stops if a filament has no temperature for that
+side (PETG on the Cool Plate). Then read back what the slice used:
 
 ```bash
-grep -E '^; (printer_model|printable_area|printable_height|nozzle_diameter|filament_type|filament_density|nozzle_temperature|curr_bed_type|gcode_flavor) =' out/plate_1.gcode
+grep -E '^; (printer_model|printable_area|gcode_flavor|filament_type|filament_density|curr_bed_type|estimated printing time.*|total filament used \[g\]) ?=' out/plate_1.gcode
 ```
 
-`printer_model` is the Centauri's, `printable_area` ends `256x256`, `gcode_flavor` is `klipper`.
-A `filament_density` of 0 (the slicer then reports 0 g) or a bed type the person does not use (Cool
-Plate at 35 C is the slicer's fallback) has been seen on a slice that otherwise looked right. Any of
-these means the parents were not filled in, and the time, weight and temperatures are not to be
-trusted: have the person save a project from
-ElegooSlicer (File > Save Project) with their printer, process and filament chosen, and slice that
-`.3mf` with no `--load-settings`. When in doubt, open the model in the app
-(`open -a ElegooSlicer part.3mf`) and let the person slice: it is their printer.
+`printer_model` is the Centauri's, `printable_area` ends `256x256`, `gcode_flavor` is `klipper`,
+`curr_bed_type` is the side the person named. A `filament_density` of 0, or 0 g used, means the
+presets were not merged: discard the time, the weight and the G-code.
+
+PLA on the Textured PEI Plate can report `1000C001`, `bed_temperature_too_high_than_filament`: 60 C
+is above the 45 C softening point in Elegoo's PLA preset. Pass the warning on; do not edit the preset
+to silence it.
+
+A `.3mf` project saved from ElegooSlicer (File > Save Project) carries complete settings: slice it
+with no `--load-settings`. When in doubt, open the model in the app (`open -a ElegooSlicer part.3mf`)
+and let the person slice: it is their printer.
 
 ## Multi-colour
 
@@ -117,11 +132,18 @@ The CANVAS feeds up to four filaments to the one nozzle.
   `Compound`; `cad model export "$ID" part.3mf` writes an object per part with its colour, and the
   person maps each object to a CANVAS slot in ElegooSlicer. A colour painted on a face of a single
   part does not survive: split the part where the colour changes.
+- **Do not slice that file from the command line.** Its import puts every object in slot 1 and
+  `--arrange 1` treats each as a separate item, so an inlay lands on the plate beside its body. Have
+  the person open it in the app, keep the parts together as one object, set the slots, look at the
+  preview and save the project; slice the saved project.
 - **Make colour regions printable alone.** Each is a body with its own walls: 0.8 mm or more
   across at a 0.4 nozzle, and two layers or more deep where it is an inlay on a top face.
 - **Keep changes few.** Every layer that holds two colours costs a purge and a tower layer. Put a
   second colour in as few layers as the design allows (an inlay two or three layers deep, a
-  top-face logo, a body split at one height), and say roughly how many layers change colour.
+  top-face logo, a body split at one height), and say roughly how many layers change colour. Parts of
+  different colours standing side by side swap on every layer they share: a sample with about 13 g of
+  parts took 70 changes and 65 g. Print those on separate plates, or in one colour. `; total filament
+  change` in the G-code gives the count.
 - **Check the parts as they print together:** `cad model interference "$ID"` must find no shared
   volume between colours, and neighbours should touch (zero gap), not overlap.
 
